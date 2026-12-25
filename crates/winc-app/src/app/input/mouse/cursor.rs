@@ -130,6 +130,22 @@ impl App {
             self.set_cursor_icon(icon);
             return;
         }
+        // 位置浮窗的边缘显示改变大小的指针。
+        let places_edge = match self.pointer.drag {
+            Drag::PlacesEdge { edge, .. } => Some(edge),
+            _ => self.places_edge_at(x, y),
+        };
+        if let Some((h, v)) = places_edge {
+            let icon = match (h, v) {
+                (0, _) => CursorIcon::NsResize,
+                (_, 0) => CursorIcon::EwResize,
+                (a, b) if a == b => CursorIcon::NwseResize,
+                _ => CursorIcon::NeswResize,
+            };
+            self.set_cursor_icon(icon);
+            return;
+        }
+
         // 在文件中查找的对话框上：边缘显示改变大小的指针，输入框上显示文本光标，其余位置显示箭头。
         let edge = match self.pointer.drag {
             Drag::SearchDialogEdge { edge, .. } => Some(Some(DialogPart::Edge(edge.0, edge.1))),

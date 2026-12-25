@@ -720,24 +720,26 @@ pub(in crate::view) fn draw_context(
         first,
         lines,
         tokens,
+        total,
+        y,
     } = preview;
     let p = &*app.palette;
     let line_h = app.fonts.line_height;
     let top = area.y + PREVIEW_PAD;
-    // 取来的行可能多于这里放得下的行数：从中取一段，让选中的一行在完整露出的几行里居中；同
-    // 编辑区一样，最后一行放不下时露出一部分（由调用方裁掉），底下不留成段的空白。
-    let room = (area.h - 2.0 * PREVIEW_PAD) / line_h;
-    let (whole, fit) = (
-        room.floor().max(1.0) as usize,
-        room.ceil().max(1.0) as usize,
-    );
-    let skip = (at.saturating_sub(first))
-        .saturating_sub(whole / 2)
-        .min(lines.len().saturating_sub(whole));
-    let lines = &lines[..lines.len().min(skip + fit)];
-    let (first, lines) = (first + skip, &lines[skip..]);
+    // 纵向：整个文件都可以滚动，最后一行刚好露出时滚到底。窗口里没有取到的行留空，下一帧补上。
+    let view_h = (area.h - 2.0 * PREVIEW_PAD).max(0.0);
+    let max_y = (total as f32 * line_h - view_h).max(0.0);
+    let y = y.clamp(0.0, max_y);
+    let base = if line_h > 0.0 {
+        (y / line_h).floor().max(0.0) as usize
+    } else {
+        0
+    };
+    let frac = y - base as f32 * line_h;
+    let rows = ((view_h + frac) / line_h).ceil().max(1.0) as usize;
+    let windowed = |n: usize| n.checked_sub(first).filter(|&index| index < lines.len());
     let (size, cell) = (app.fonts.code, app.metrics.cell);
-    let digits = (first + lines.len()).max(1).to_string().len();
+    let digits = total.max(1).to_string().len();
     // 行号等宽、靠右；代码与列表中的文件名对齐，行号太宽时右移。
     let code_x = (area.x + PICKER_TEXT_X).max(area.x + 24.0 + digits as f32 * cell);
     let gutter = code_x - 12.0;
@@ -755,10 +757,13 @@ pub(in crate::view) fn draw_context(
             winc_core::text::CellRule::plain(4).with_advance(app.metrics.advance),
         ))
     };
-    let widest = lines.iter().map(|text| cells(text)).fold(0.0, f32::max);
+    let widest = (0..rows)
+        .filter_map(|k| windowed(base + k))
+        .map(|index| cells(&lines[index]))
+        .fold(0.0, f32::max);
     let max = (widest + cell - code.w).max(0.0);
     // 没有滚过时露出选中行的匹配：匹配的末尾超出时，让它停在右边缘之内四格处。
-    let shown = (at.checked_sub(first)).and_then(|k| lines.get(k));
+    let shown = windowed(at).map(|index| &lines[index]);
     let mark = shown.and_then(|text| line_marks(text, place, len).into_iter().next());
     let auto = match (shown, mark) {
         (Some(text), Some(mark)) => {
@@ -769,9 +774,13 @@ pub(in crate::view) fn draw_context(
     };
     let scroll = scroll.unwrap_or(auto).clamp(0.0, max);
     let (ascent, descent) = (app.metrics.mono.ascent, app.metrics.mono.descent);
-    for (k, text) in lines.iter().enumerate() {
-        let n = first + k;
-        let row = Rect::new(area.x, top + k as f32 * line_h, area.w, line_h);
+    for k in 0..rows {
+        let n = base + k;
+        let Some(index) = windowed(n) else {
+            continue;
+        };
+        let text = &lines[index];
+        let row = Rect::new(area.x, top + k as f32 * line_h - frac, area.w, line_h);
         let current = n == at;
         if current {
             frame.rect_clipped(row.inset(6.0, 0.0), RADIUS_ROW, p.selected_inactive, area);
@@ -808,7 +817,7 @@ pub(in crate::view) fn draw_context(
             }
             col + extra
         };
-        let spans: Vec<_> = tokens[skip + k]
+        let spans: Vec<_> = tokens[index]
             .iter()
             .map(|token| Token {
                 start: shown(token.start),
@@ -824,10 +833,31 @@ pub(in crate::view) fn draw_context(
         area: code,
         scroll,
         max,
+        track: area,
+        y,
+        max_y,
     }
 }
 
-/// 在预览区的底边绘制代码的横向滑块：样式与其他滚动条相同，平时隐藏，滚动时显示。
+/// 在预览区 `preview` 的右侧绘制代码的纵向滑块：样式与其他滚动条相同，平时隐藏，滚动时显示。
+pub(in crate::view) fn draw_preview_vbar(
+    app: &mut App,
+    frame: &mut Frame<'_>,
+    area: ScrollArea,
+    owner: u64,
+    preview: SearchPreview,
+) {
+    let track = preview.track;
+    let view_h = (track.h - 2.0 * PREVIEW_PAD).max(0.0);
+    let Some(thumb) = winc_layout::scrollbar_thumb(track, preview.y, preview.max_y + view_h) else {
+        return;
+    };
+    let look = app.scrollbar_look(area, owner, preview.y, Some(track));
+    crate::view::draw_thumb(frame, &app.palette, thumb, look);
+}
+
+/// 在预览区的底边绘制代码的横向滑块、右侧绘制纵向滑块：样式与其他滚动条相同，平时隐藏，
+/// 滚动时显示。
 fn draw_preview_bar(app: &mut App, frame: &mut Frame<'_>, preview: SearchPreview) {
     let track = preview.area;
     let thumb = winc_layout::hscrollbar_thumb(track, preview.scroll, track.w + preview.max);
@@ -841,6 +871,7 @@ fn draw_preview_bar(app: &mut App, frame: &mut Frame<'_>, preview: SearchPreview
     if let Some(thumb) = thumb {
         crate::view::draw_thumb(frame, &app.palette, thumb, look);
     }
+    draw_preview_vbar(app, frame, ScrollArea::SearchPreviewY, owner, preview);
     app.hits.search_preview = Some(preview);
 }
 

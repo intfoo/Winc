@@ -38,7 +38,6 @@ impl App {
         let prev_hover = self.pointer.hover;
         self.follow_pointer(x, y);
         if moved {
-            self.select_hovered_place();
             self.restart_blame_hover(prev_hover != self.pointer.hover);
         }
     }
@@ -214,6 +213,10 @@ impl App {
             Drag::SearchDialogEdge { edge, from, rect } => {
                 self.resize_search_dialog((x, y), edge, (from, rect));
             }
+            Drag::PlacesEdge { edge, from, rect } => {
+                self.resize_places((x, y), edge, (from, rect));
+            }
+            Drag::PlacesTitle { grab } => self.move_places(x, y, grab),
             Drag::Picture { at } => self.drag_picture(x, y, at),
             Drag::TerminalSelect | Drag::TerminalMouse(_) => self.terminal_mouse_drag(x, y),
             Drag::None if self.terminal_group_focused_at(x, y) => self.terminal_mouse_hover(x, y),
@@ -453,6 +456,14 @@ impl App {
                 bar: Scrollbar::SearchPreview,
                 grab,
             } => self.drag_search_preview_scrollbar(x, grab),
+            Drag::Scrollbar {
+                bar: Scrollbar::SearchPreviewY,
+                grab,
+            } => self.drag_search_preview_vscrollbar(y, grab),
+            Drag::Scrollbar {
+                bar: Scrollbar::PlacesPreview,
+                grab,
+            } => self.drag_places_preview_scrollbar(y, grab),
             Drag::Scrollbar {
                 bar: Scrollbar::Panel,
                 grab,

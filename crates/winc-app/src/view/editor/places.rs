@@ -17,7 +17,7 @@ use crate::app::editor::definition::{Place, Places, PlacesKind};
 use crate::app::hits::SearchPreview;
 use crate::app::workspace::search_dialog::preview::Preview;
 use crate::app::{Focus, PICKER_ICON_X, PICKER_ROW, PICKER_TEXT_X, PlacesGhost};
-use crate::view::workspace::search_dialog::draw_context;
+use crate::view::workspace::search_dialog::{draw_context, draw_preview_vbar};
 use winc_layout::PickerParts;
 
 /// 文件名与行号之后、代码之前的间距（逻辑像素）。
@@ -115,9 +115,19 @@ pub(in crate::view) fn draw_live(app: &mut App, frame: &mut Frame<'_>, rect: Rec
         .map_or(1.0, |clock| clock.linear());
     let opacity = 1.0 - (1.0 - t).powi(2);
     let rect = slid(rect, app.places_above(), (1.0 - t).powi(3));
+    let selected = view.selected;
     let (caret, preview) =
         frame.with_opacity(opacity, |frame| draw_places(app, frame, rect, &view));
     app.hits.places_preview = preview;
+    if let Some(preview) = preview {
+        draw_preview_vbar(
+            app,
+            frame,
+            ScrollArea::PlacesPreview,
+            selected as u64,
+            preview,
+        );
+    }
     caret
 }
 
@@ -126,7 +136,7 @@ pub(in crate::view) fn draw_ghost(app: &App, frame: &mut Frame<'_>, ghost: &Plac
     let t = ghost.clock.linear();
     let view = PlacesView::ghost(ghost);
     frame.with_opacity(1.0 - t * t, |frame| {
-        draw_places(app, frame, ghost.rect, &view);
+        let _ = draw_places(app, frame, ghost.rect, &view);
     });
 }
 
@@ -198,8 +208,7 @@ fn draw_places(
     (caret, shown)
 }
 
-/// 绘制标题行：左侧是名字和查找的种类、发起查找的文件，右侧是数量。有筛选文字时数量左边是
-/// 筛选胶囊。
+/// 绘制标题行：左侧是名字和查找的种类、发起查找的文件，右侧是数量。有筛选文字时数量左边是筛选胶囊。
 ///
 /// 返回筛选文字的光标矩形。
 fn draw_header(

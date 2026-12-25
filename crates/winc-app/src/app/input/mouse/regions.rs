@@ -425,6 +425,17 @@ impl App {
 
         let rect = self.layout.picker;
 
+        // 位置浮窗四边四角的一圈用于调整大小：按下即开始拖动。
+        if let Some(edge) = self.places_edge_at(x, y) {
+            self.pointer.drag = crate::app::Drag::PlacesEdge {
+                edge,
+                from: (x, y),
+                rect,
+            };
+            self.request_redraw();
+            return true;
+        }
+
         if !rect.contains(x, y) {
             self.close_picker();
             return true;
@@ -445,8 +456,13 @@ impl App {
 
         if parts.bar.contains(x, y) {
             self.set_focus(Focus::Picker);
-            // 位置浮窗的标题行没有输入框：筛选文字直接打字输入。
-            if self.overlays.picker.places().is_none() {
+            if self.overlays.picker.places().is_some() {
+                // 位置浮窗的标题行：按住拖动浮窗，与「在文件中查找」的标题行一致。
+                self.pointer.drag = crate::app::Drag::PlacesTitle {
+                    grab: (x - rect.x, y - rect.y),
+                };
+            } else {
+                // 其余面板的标题行是输入框：点击放置光标。
                 self.click_field(x, y);
             }
             return true;
@@ -459,12 +475,19 @@ impl App {
         {
             // 分组标题点击没有反应。
             if self.picker_row_selectable(index) {
+                // 位置浮窗与「在文件中查找」一致：单击只选中（预览和底栏随之更新），双击才打开；
+                // 其余面板单击即打开。
+                let open = self.overlays.picker.places().is_none() || self.click_count(x, y) == 2;
                 self.overlays.picker.selected = index;
-                // 位置浮窗中单击一项在旁边窗格打开，跳转历史仍回到原来的窗格。
-                if let Some(places) = self.overlays.picker.places_mut() {
-                    places.beside |= places.kind != PlacesKind::JumpHistory;
+                if open {
+                    // 位置浮窗中在旁边窗格打开，跳转历史仍回到原来的窗格。
+                    if let Some(places) = self.overlays.picker.places_mut() {
+                        places.beside |= places.kind != PlacesKind::JumpHistory;
+                    }
+                    self.picker_accept();
+                } else {
+                    self.request_redraw();
                 }
-                self.picker_accept();
             }
         }
 

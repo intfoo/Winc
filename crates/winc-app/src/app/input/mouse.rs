@@ -262,11 +262,17 @@ impl App {
                     (p.x as f32 / scale, -(p.y as f32) / scale)
                 }
             };
-            // 预览的代码上横向滚动（鼠标滚轮按住 `Shift`）滚动代码，其余滚动结果列表。
-            let on_code = (self.hits.search_preview).is_some_and(|p| p.area.contains(x, y));
+            // 预览的代码上：纵向滚动滚预览，横向滚动（鼠标滚轮按住 `Shift`）滚代码，其余滚动结果列表。
+            let on_code = (self.hits.search_preview).is_some_and(|p| p.track.contains(x, y));
             let shifted = on_code && self.pointer.modifiers.shift_key() && !continuous && dx == 0.0;
             let (dx, dy) = if shifted { (-dy, 0.0) } else { (dx, dy) };
-            if !(on_code && dx.abs() > dy.abs() && self.scroll_search_preview(dx)) {
+            let handled = on_code
+                && if dx.abs() > dy.abs() {
+                    self.scroll_search_preview(dx)
+                } else {
+                    self.scroll_search_preview_y(-dy)
+                };
+            if !handled {
                 self.scroll_search_dialog(dy);
             }
             return;

@@ -335,14 +335,28 @@ impl App {
                 }
             }
             ScrollTarget::Picker if self.overlays.picker.places().is_some() => {
-                if !(sx.abs() > sy.abs() && self.scroll_places_preview(origin, sx)) {
+                // 预览的代码上：纵向滚动滚预览，横向滚动滚代码；其余滚动结果列表。
+                let on_code = (self.hits.places_preview).is_some_and(|p| p.track.contains(x, y));
+                let handled = on_code
+                    && if sx.abs() > sy.abs() {
+                        self.scroll_places_preview(origin, sx)
+                    } else {
+                        self.scroll_places_preview_y(sy)
+                    };
+                if !handled {
                     self.step_places(dy);
                 }
             }
             ScrollTarget::Search => {
-                // 预览的代码上横向滚动时滚动代码，其余滚动结果列表。
-                let on_code = (self.hits.search_preview).is_some_and(|p| p.area.contains(x, y));
-                if !(on_code && sx.abs() > sy.abs() && self.scroll_search_preview(sx)) {
+                // 预览的代码上：纵向滚动滚预览，横向滚动滚代码；其余滚动结果列表。
+                let on_code = (self.hits.search_preview).is_some_and(|p| p.track.contains(x, y));
+                let handled = on_code
+                    && if sx.abs() > sy.abs() {
+                        self.scroll_search_preview(sx)
+                    } else {
+                        self.scroll_search_preview_y(sy)
+                    };
+                if !handled {
                     self.scroll_search_dialog(-sy);
                 }
             }

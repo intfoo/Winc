@@ -618,6 +618,10 @@ pub enum Scrollbar {
     SearchResults,
     /// 「在文件中查找」对话框或底部「搜索」标签中预览区的水平滚动条。
     SearchPreview,
+    /// 「在文件中查找」对话框或底部「搜索」标签中预览区的竖直滚动条。
+    SearchPreviewY,
+    /// 位置浮窗预览区的竖直滚动条。
+    PlacesPreview,
     /// 提交视图改动列表的竖直滚动条。
     Commit,
     /// 文件视图底部大纲符号列表的竖直滚动条。

@@ -585,9 +585,24 @@ impl App {
                 .find(|(rect, _)| rect.contains(x, y))
                 .map_or(Target::Blocked, |&(_, action)| Target::Conflict(action));
         }
-        // 快速打开面板位于编辑区和侧栏之上；结果列表的滚动条位于行的右端，先于行判断。
-        if self.overlays.picker.open && l.picker.contains(x, y) {
-            return (self.list_scrollbar_at(Scrollbar::Picker, x, y)).unwrap_or(Target::Picker);
+        // 快速打开面板位于编辑区和侧栏之上；结果列表的滚动条位于行的右端，先于行判断。位置浮窗
+        // 四边四角的一圈（含浮窗外扩的一圈）用于调整大小，先于滚动条和面板内的其余部分：否则
+        // 右边的一圈会被预览和列表的滚动条占掉，拖不动右边。
+        if self.overlays.picker.open {
+            if self.places_edge_at(x, y).is_some() {
+                return Target::Picker;
+            }
+            if let Some(target) = self.places_preview_scrollbar_at(x, y) {
+                return target;
+            }
+            if l.picker.contains(x, y)
+                && let Some(target) = self.list_scrollbar_at(Scrollbar::Picker, x, y)
+            {
+                return target;
+            }
+            if l.picker.contains(x, y) {
+                return Target::Picker;
+            }
         }
         // 在文件中查找的对话框浮在编辑区和侧栏之上。
         if let Some(part) = self.search_dialog_part_at(x, y) {
@@ -972,9 +987,25 @@ impl App {
         (self.list_scrollbar_grab(bar, x, y)).map(|grab| Target::Scrollbar(bar, grab))
     }
 
-    /// 鼠标在搜索预览底部的水平滚动条上时返回它及抓取位置。
+    /// 鼠标在搜索预览右侧的纵向滚动条或底部的水平滚动条上时返回它及抓取位置。
     fn search_preview_scrollbar_at(&self, x: f32, y: f32) -> Option<Target> {
-        let preview = self.hits.search_preview.filter(|p| p.max > 0.0)?;
+        let preview = self.hits.search_preview?;
+        if preview.max_y > 0.0 {
+            let track = preview.track;
+            if track.contains(x, y)
+                && x >= track.right() - SCROLLBAR_HIT
+                && let Some(thumb) =
+                    scrollbar_thumb(track, preview.y, preview.max_y + preview_track_view(track))
+            {
+                return Some(Target::Scrollbar(
+                    Scrollbar::SearchPreviewY,
+                    scrollbar_grab(y, thumb.y, thumb.h),
+                ));
+            }
+        }
+        if preview.max <= 0.0 {
+            return None;
+        }
         let track = preview.area;
         if !track.contains(x, y) || y < track.bottom() - SCROLLBAR_HIT {
             return None;
@@ -983,6 +1014,20 @@ impl App {
         Some(Target::Scrollbar(
             Scrollbar::SearchPreview,
             scrollbar_grab(x, thumb.x, thumb.w),
+        ))
+    }
+
+    /// 鼠标在位置浮窗预览右侧的纵向滚动条上时返回它及抓取位置。
+    fn places_preview_scrollbar_at(&self, x: f32, y: f32) -> Option<Target> {
+        let preview = self.hits.places_preview.filter(|p| p.max_y > 0.0)?;
+        let track = preview.track;
+        if !track.contains(x, y) || x < track.right() - SCROLLBAR_HIT {
+            return None;
+        }
+        let thumb = scrollbar_thumb(track, preview.y, preview.max_y + preview_track_view(track))?;
+        Some(Target::Scrollbar(
+            Scrollbar::PlacesPreview,
+            scrollbar_grab(y, thumb.y, thumb.h),
         ))
     }
 
@@ -1490,6 +1535,11 @@ fn scrollbar_grab(pos: f32, start: f32, len: f32) -> f32 {
     } else {
         len / 2.0
     }
+}
+
+/// 预览区 `track` 中除去上下留白后可见的高度（逻辑像素）：纵向滚动条按它换算内容高度。
+fn preview_track_view(track: cpui_render::Rect) -> f32 {
+    (track.h - 2.0 * crate::app::workspace::search_dialog::PREVIEW_PAD).max(0.0)
 }
 
 /// Markdown 预览正文区域悬停时附带的提示目标。

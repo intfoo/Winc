@@ -94,6 +94,10 @@ pub(crate) enum ScrollArea {
     LspDoc,
     /// 「在文件中查找」预览区中代码的水平滚动条。
     SearchPreview,
+    /// 「在文件中查找」预览区中代码的竖直滚动条。
+    SearchPreviewY,
+    /// 位置浮窗预览区中代码的竖直滚动条。
+    PlacesPreview,
     /// 插件输入与选择安装插件对话框的列表滚动条。
     PluginInput,
     /// 窗口内提示框的正文滚动条。
@@ -102,10 +106,12 @@ pub(crate) enum ScrollArea {
 
 impl ScrollArea {
     /// 全部区域，遍历时用。浮在其他区域之上的选择面板和查找对话框排在前面，悬停时先匹配。
-    const ALL: [ScrollArea; 35] = [
+    const ALL: [ScrollArea; 37] = [
         ScrollArea::Alert,
         ScrollArea::PluginInput,
         ScrollArea::Picker,
+        ScrollArea::PlacesPreview,
+        ScrollArea::SearchPreviewY,
         ScrollArea::SearchResults,
         ScrollArea::Editor,
         ScrollArea::EditorHorizontal,
@@ -153,6 +159,8 @@ impl ScrollArea {
             ScrollArea::Picker => Some(Scrollbar::Picker),
             ScrollArea::SearchResults => Some(Scrollbar::SearchResults),
             ScrollArea::SearchPreview => Some(Scrollbar::SearchPreview),
+            ScrollArea::SearchPreviewY => Some(Scrollbar::SearchPreviewY),
+            ScrollArea::PlacesPreview => Some(Scrollbar::PlacesPreview),
             ScrollArea::Commit => Some(Scrollbar::Commit),
             ScrollArea::CommitHistory => Some(Scrollbar::CommitHistory),
             ScrollArea::GitPanel => Some(Scrollbar::GitPanel),

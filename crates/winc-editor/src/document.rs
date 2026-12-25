@@ -882,17 +882,32 @@ impl Document {
         Self::open_with(id, path, true)
     }
 
+    /// 读取搜索预览的文字和它的语言，不创建文档。
+    ///
+    /// 预览可以上下滚动到整个文件的任何一行：调用方把整份文本（大文件只留行索引，内容仍在
+    /// 磁盘上）和按语言创建的着色器缓存起来，滚动时只取可见的几行。
+    ///
+    /// # Errors
+    ///
+    /// 与 [`Document::read_search_preview`] 相同。
+    pub fn read_search_source(
+        path: &Path,
+    ) -> Result<(Content, &'static winc_syntax::Language), OpenError> {
+        let text = load(path, false)?.text;
+        let first = text.line_prefix(0, SHEBANG_CHARS * 4);
+        let first: String = first.slice().chars().take(SHEBANG_CHARS).collect();
+        let name = crate::display_name(path);
+        let language = winc_syntax::detect_with_first_line(&name, &first);
+        Ok((text, language))
+    }
+
     /// 读取搜索预览的文字，只建立内容和着色缓存。
     ///
     /// # Errors
     ///
     /// 文件无法读取、超出大小限制或为二进制文件时返回错误。
     pub fn read_search_preview(path: &Path) -> Result<Self, OpenError> {
-        let text = load(path, false)?.text;
-        let first = text.line_prefix(0, SHEBANG_CHARS * 4);
-        let first: String = first.slice().chars().take(SHEBANG_CHARS).collect();
-        let name = crate::display_name(path);
-        let language = winc_syntax::detect_with_first_line(&name, &first);
+        let (text, language) = Self::read_search_source(path)?;
         let mut preview = Self::empty(DocumentId(0));
         preview.text = text;
         preview.highlighter = Highlighter::new(language);

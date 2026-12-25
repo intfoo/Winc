@@ -55,8 +55,8 @@ pub(crate) fn search_scope_labels() -> [&'static str; 4] {
 pub(crate) const PREVIEW_PAD: f32 = 4.0;
 /// 边缘上可以拖动改变大小的宽度（逻辑像素）。
 const EDGE: f32 = 6.0;
-/// 对话框的默认大小和最小大小（逻辑像素）。
-const DEFAULT_SIZE: (f32, f32) = (760.0, 600.0);
+/// 对话框的默认大小和最小大小（逻辑像素）；位置浮窗的最大宽高参考它。
+pub(crate) const DEFAULT_SIZE: (f32, f32) = (760.0, 600.0);
 const MIN_SIZE: (f32, f32) = (520.0, 360.0);
 
 /// 对话框中可以点击的部位。
@@ -909,6 +909,33 @@ impl App {
         self.request_redraw();
     }
 
+    /// 纵向滚动预览区的代码 `dy`（逻辑像素，向下滚动为负）；范围按上一帧绘制的预览计算，见
+    /// [`Hits::search_preview`](crate::app::hits::Hits::search_preview)；返回预览是否可以纵向滚动。
+    pub(in crate::app) fn scroll_search_preview_y(&mut self, dy: f32) -> bool {
+        let Some(preview) = self.hits.search_preview.filter(|p| p.max_y > 0.0) else {
+            return false;
+        };
+        self.search_dialog.preview.y = Some((preview.y - dy).clamp(0.0, preview.max_y));
+        self.request_redraw();
+        true
+    }
+
+    /// 拖动预览区右侧的纵向滚动条：按鼠标纵坐标 `y` 与按下时在滑块上的偏移 `grab` 更新纵向滚动位置。
+    pub(in crate::app) fn drag_search_preview_vscrollbar(&mut self, y: f32, grab: f32) {
+        let Some(preview) = self.hits.search_preview.filter(|p| p.max_y > 0.0) else {
+            return;
+        };
+        let track = preview.track;
+        let view_h = (track.h - 2.0 * PREVIEW_PAD).max(0.0);
+        let Some(thumb) = winc_layout::scrollbar_thumb(track, preview.y, preview.max_y + view_h)
+        else {
+            return;
+        };
+        let to = winc_layout::scroll_for_thumb(track.y, track.h, thumb.h, y, grab, preview.max_y);
+        self.search_dialog.preview.y = Some(to.clamp(0.0, preview.max_y));
+        self.request_redraw();
+    }
+
     /// 切换搜索选项（区分大小写、全字匹配、正则）。
     pub(in crate::app) fn toggle_search_dialog_option(&mut self, button: PanelButton) {
         let d = &mut self.search_dialog;
@@ -1318,8 +1345,9 @@ impl App {
         let at = (place.path.clone(), place.line);
         let first = d.pinned_bookmarks.and_then(|pinned| pinned.first);
         let count = self.search_dialog_preview_lines();
+        let line_h = self.fonts.line_height;
         let mut preview = std::mem::take(&mut self.search_dialog.preview);
-        self.load_preview(&mut preview, at, first, count);
+        self.load_preview(&mut preview, at, first, (count, line_h));
         self.search_dialog.preview = preview;
     }
 }
