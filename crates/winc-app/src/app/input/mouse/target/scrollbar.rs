@@ -9,9 +9,25 @@ impl App {
         (self.list_scrollbar_grab(bar, x, y)).map(|grab| Target::Scrollbar(bar, grab))
     }
 
-    /// 鼠标在搜索预览底部的水平滚动条上时返回它及抓取位置。
+    /// 鼠标在搜索预览右侧的纵向滚动条或底部的水平滚动条上时返回它及抓取位置。
     pub(super) fn search_preview_scrollbar_at(&self, x: f32, y: f32) -> Option<Target> {
-        let preview = self.hits.search_preview.filter(|p| p.max > 0.0)?;
+        let preview = self.hits.search_preview?;
+        if preview.max_y > 0.0 {
+            let track = preview.track;
+            if track.contains(x, y)
+                && x >= track.right() - SCROLLBAR_HIT
+                && let Some(thumb) =
+                    scrollbar_thumb(track, preview.y, preview.max_y + preview_track_view(track))
+            {
+                return Some(Target::Scrollbar(
+                    Scrollbar::SearchPreviewY,
+                    scrollbar_grab(y, thumb.y, thumb.h),
+                ));
+            }
+        }
+        if preview.max <= 0.0 {
+            return None;
+        }
         let track = preview.area;
         if !track.contains(x, y) || y < track.bottom() - SCROLLBAR_HIT {
             return None;
@@ -20,6 +36,20 @@ impl App {
         Some(Target::Scrollbar(
             Scrollbar::SearchPreview,
             scrollbar_grab(x, thumb.x, thumb.w),
+        ))
+    }
+
+    /// 鼠标在位置浮窗预览右侧的纵向滚动条上时返回它及抓取位置。
+    pub(super) fn places_preview_scrollbar_at(&self, x: f32, y: f32) -> Option<Target> {
+        let preview = self.hits.places_preview.filter(|p| p.max_y > 0.0)?;
+        let track = preview.track;
+        if !track.contains(x, y) || x < track.right() - SCROLLBAR_HIT {
+            return None;
+        }
+        let thumb = scrollbar_thumb(track, preview.y, preview.max_y + preview_track_view(track))?;
+        Some(Target::Scrollbar(
+            Scrollbar::PlacesPreview,
+            scrollbar_grab(y, thumb.y, thumb.h),
         ))
     }
 
@@ -292,4 +322,9 @@ fn scrollbar_grab(pos: f32, start: f32, len: f32) -> f32 {
     } else {
         len / 2.0
     }
+}
+
+/// 预览区 `track` 中除去上下留白后可见的高度（逻辑像素）：纵向滚动条按它换算内容高度。
+fn preview_track_view(track: cpui_render::Rect) -> f32 {
+    (track.h - 2.0 * crate::app::workspace::search_dialog::PREVIEW_PAD).max(0.0)
 }

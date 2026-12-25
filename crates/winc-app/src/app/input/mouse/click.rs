@@ -143,14 +143,18 @@ impl App {
         let in_search_dialog = matches!(
             target,
             Target::SearchDialog(_)
-                | Target::Scrollbar(Scrollbar::SearchResults | Scrollbar::SearchPreview, _)
+                | Target::Scrollbar(
+                    Scrollbar::SearchResults | Scrollbar::SearchPreview | Scrollbar::SearchPreviewY,
+                    _
+                )
         );
         let keeps_picker = in_search_dialog
             || matches!(
                 target,
                 Target::None
                     | Target::Picker
-                    | Target::Scrollbar(Scrollbar::Picker, _)
+                    // 位置浮窗预览区的竖直滚动条属于浮窗自己：按它不收尾浮窗。
+                    | Target::Scrollbar(Scrollbar::Picker | Scrollbar::PlacesPreview, _)
                     | Target::SearchDock(_)
             );
         if self.overlays.picker.open && !keeps_picker {
@@ -636,7 +640,11 @@ impl App {
                 self.click_picker(x, y);
             }
             Target::Scrollbar(
-                bar @ (Scrollbar::Picker | Scrollbar::SearchResults | Scrollbar::SearchPreview),
+                bar @ (Scrollbar::Picker
+                | Scrollbar::SearchResults
+                | Scrollbar::SearchPreview
+                | Scrollbar::SearchPreviewY
+                | Scrollbar::PlacesPreview),
                 grab,
             ) => {
                 self.grab_scrollbar(bar, grab);

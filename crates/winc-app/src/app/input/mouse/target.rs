@@ -634,9 +634,24 @@ impl App {
                 .find(|(rect, _)| rect.contains(x, y))
                 .map_or(Target::Blocked, |&(_, action)| Target::Conflict(action));
         }
-        // 快速打开面板位于编辑区和侧栏之上；结果列表的滚动条位于行的右端，先于行判断。
-        if self.overlays.picker.open && l.picker.contains(x, y) {
-            return (self.list_scrollbar_at(Scrollbar::Picker, x, y)).unwrap_or(Target::Picker);
+        // 快速打开面板位于编辑区和侧栏之上；结果列表的滚动条位于行的右端，先于行判断。位置浮窗
+        // 四边四角的一圈（含浮窗外扩的一圈）用于调整大小，先于滚动条和面板内的其余部分：否则
+        // 右边的一圈会被预览和列表的滚动条占掉，拖不动右边。
+        if self.overlays.picker.open {
+            if self.places_edge_at(x, y).is_some() {
+                return Target::Picker;
+            }
+            if let Some(target) = self.places_preview_scrollbar_at(x, y) {
+                return target;
+            }
+            if l.picker.contains(x, y)
+                && let Some(target) = self.list_scrollbar_at(Scrollbar::Picker, x, y)
+            {
+                return target;
+            }
+            if l.picker.contains(x, y) {
+                return Target::Picker;
+            }
         }
         // 在文件中查找的对话框浮在编辑区和侧栏之上。
         if let Some(part) = self.search_dialog_part_at(x, y) {

@@ -19,7 +19,7 @@ use crate::app::workspace::picker::places_parts;
 use crate::app::workspace::search_dialog::preview::Preview;
 use crate::app::{Focus, PICKER_ICON_X, PICKER_TEXT_X, PickerPart, PlacesGhost};
 use crate::view::overlays::{draw_picker_remove, picker_input_area};
-use crate::view::workspace::search_dialog::draw_context;
+use crate::view::workspace::search_dialog::{draw_context, draw_preview_vbar};
 use winc_layout::PickerParts;
 
 /// 文件名与行号之后、代码之前的间距（逻辑像素）。
@@ -131,6 +131,7 @@ pub(in crate::view) fn draw_live(app: &mut App, frame: &mut Frame<'_>, rect: Rec
         .map_or(1.0, |clock| clock.linear());
     let opacity = 1.0 - (1.0 - t).powi(2);
     let rect = slid(rect, app.places_above(), (1.0 - t).powi(3));
+    let selected = view.selected;
     let (caret, preview) = frame.with_opacity(opacity, |frame| {
         draw_places(app, frame, rect, &view, controls.as_mut())
     });
@@ -139,6 +140,15 @@ pub(in crate::view) fn draw_live(app: &mut App, frame: &mut Frame<'_>, rect: Rec
         app.hits.picker_parts = controls.buttons;
     }
     app.hits.places_preview = preview;
+    if let Some(preview) = preview {
+        draw_preview_vbar(
+            app,
+            frame,
+            ScrollArea::PlacesPreview,
+            selected as u64,
+            preview,
+        );
+    }
     caret
 }
 

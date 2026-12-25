@@ -884,6 +884,7 @@ impl App {
         let origin = self.relative_name();
         self.finish_name_input();
         self.overlays.picker.places_out = None;
+        self.overlays.picker.places_frame = None;
         self.overlays.picker.preview = Default::default();
         self.jumps.name_hint = None;
         self.overlays.picker.places_wheel = 0.0;

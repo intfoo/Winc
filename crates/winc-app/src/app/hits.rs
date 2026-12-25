@@ -58,7 +58,7 @@ pub(crate) struct DiagnosticCardHit {
     pub(crate) at: usize,
 }
 
-/// 「在文件中查找」或位置浮窗的预览区中代码的一帧几何，横向滚动用。
+/// 「在文件中查找」或位置浮窗的预览区中代码的一帧几何，横向与纵向滚动用。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SearchPreview {
     /// 代码所在的区域（不含行号）。
@@ -67,6 +67,12 @@ pub(crate) struct SearchPreview {
     pub scroll: f32,
     /// 最大的横向滚动量（逻辑像素）：最长的一行刚好露出时；放得下时为 0。
     pub max: f32,
+    /// 整个预览区，纵向滚动条的轨道。
+    pub track: Rect,
+    /// 此刻的纵向滚动量（逻辑像素）。
+    pub y: f32,
+    /// 最大的纵向滚动量（逻辑像素）：最后一行刚好露出时；放得下时为 0。
+    pub max_y: f32,
 }
 
 /// 上一帧在 Markdown 预览中绘制的链接命中项：区域、地址、完整文字与悬停标题。

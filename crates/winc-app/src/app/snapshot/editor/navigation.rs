@@ -220,7 +220,7 @@ fn definition_search_scopes_to_related_languages_and_skips_unrelated_assets() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `editor.openPlacesBeside` 控制单击位置浮窗中的结果是否拆屏到旁边窗格，Alt 单击始终在旁边打开。
+/// `editor.openPlacesBeside` 控制双击位置浮窗中的结果是否拆屏到旁边窗格，Alt 双击始终在旁边打开。
 #[test]
 fn open_places_beside_controls_clicking_a_places_row() {
     let dir = sample_folder("places-click-beside");
@@ -244,11 +244,16 @@ fn open_places_beside_controls_clicking_a_places_row() {
         } else {
             ModifiersState::empty()
         };
-        click(app, (row.x + 12.0, row.y + row.h / 2.0));
+        // 位置浮窗与「在文件中查找」一致：单击只选中，双击才打开。先清掉上一轮的连击记录，
+        // 让这一轮两次点击稳定计为 1、2。
+        app.pointer.last_click = None;
+        let at = (row.x + 12.0, row.y + row.h / 2.0);
+        click(app, at);
+        click(app, at);
         app.pointer.modifiers = ModifiersState::empty();
     };
 
-    // 关闭开关后：普通单击留在当前窗格，不拆屏；Alt 单击仍在旁边窗格打开。
+    // 关闭开关后：普通双击留在当前窗格，不拆屏；Alt 双击仍在旁边窗格打开。
     let mut app = app_with(&dir, false);
     app.config.open_places_beside = Some(false);
     app.open_path(&main);
